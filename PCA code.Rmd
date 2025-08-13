@@ -1,0 +1,137 @@
+---
+title: "debrowser"
+output: html_document
+date: "2023-10-01"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+if (!require("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+
+BiocManager::install("debrowser")
+
+# 2. Load the library
+
+library(debrowser)
+```
+
+
+```{r setup, include=FALSE}
+# 3. Start DEBrowser
+
+startDEBrowser()
+
+
+
+
+
+library(DESeq2)
+library(ggplot2)
+
+
+
+
+Counts = read.delim("All 5 parts fnaal mother Raw count dataset Without last rows.csv", header = TRUE, row.names= 1, sep = ",")
+Counts = Counts[which(rowSums(Counts)>70),]
+Counts
+```
+
+
+```{r}
+condition= factor(c("M-Sal","M-Psi","M-Psi","M-Sal","M-Sal","M-Psi","M-Psi","M-Sal","M-Sal","M-Psi","M-Sal","M-Psi","M-Psi","M-Sal","M-Sal","M-Psi","M-Psi","M-Sal","M-Sal","M-Psi","M-Psi","M-Sal","M-Sal","M-Psi","C-Sal","C-Psi","C-Psi","C-Sal","C-Sal","C-Psi","C-Sal","C-Sal","C-Psi","C-Sal","C-Psi","C-Psi","C-Sal","C-Sal","C-Psi","C-Psi","C-Sal","C-Sal","C-Psi","C-Psi","C-Sal","C-Sal","C-Psi","S-Sal","S-Psi","S-Psi","S-Sal","S-Sal","S-Psi","S-Psi","S-Sal","S-Sal","S-Psi","S-Sal","S-Psi","S-Psi","S-Sal","S-Sal","S-Psi","S-Psi","S-Sal","S-Sal","S-Psi","S-Sal","S-Sal","S-Psi","A-Sal","A-Psi","A-Psi","A-Sal","A-Sal","A-Psi","A-Psi","A-Sal","A-Sal","A-Psi","A-Sal","A-Psi","A-Psi","A-Sal","A-Sal","A-Psi","A-Psi","A-Sal","A-Sal","A-Psi","A-Psi","A-Sal","A-Psi","H-Sal","H-Psi","H-Psi","H-Sal","H-Sal","H-Psi","H-Sal","H-Sal","H-Psi","H-Sal","H-Psi","H-Psi","H-Sal","H-Sal","H-Psi","H-Psi","H-Sal","H-Psi","H-Psi","H-Sal","H-Sal","H-Psi"))
+```
+
+
+```{r}
+coldata= data.frame(row.names = colnames(Counts), condition)
+
+coldata= read.csv("Metadata.csv")
+```
+
+
+```{r}
+dds= DESeqDataSetFromMatrix(countData = Counts, colData = coldata, design = ~Treatment )
+
+?DESeqDataSet
+(count)
+object = varianceStabilizingTransformation(dds, blind = TRUE, fitType = "parametric")
+
+```
+
+```{r}
+dds= DESeq(dds)
+```
+
+
+```{r}
+vsdata = vst(dds, blind = FALSE)
+```
+
+```{r}
+plotPCA(vsdata, intgroup= c("Region", "Sample", "Treatment"))
+pcadata= plotPCA(vsdata, intgroup= c("Region", "Sample", "Treatment"), returnData=TRUE)
+PERCENTVAR= round(100* attr(pcadata, "PERCENTVAR"))
+g = ggplot(pcadata, aes(PC1, PC2))
+
+g=g+geom_point(size=3, aes(col=Region, fill= Region))
+
+g= g+ scale_color_manual(values = c("blue","black","yellow","red","green"))
+
+g2=g+geom_text(aes(label= Sample), nudge_x = 0, nudge_y = 0.4, check_overlap = FALSE)+geom_point(size=3, aes(col=Region, fill= Region))+ scale_color_manual(values = c("blue","black","yellow","red","green"))
+show(g2)
+
+
+?geom_text
+?plotPCA
+plotPCA(object, intgroup = "condition", ntop = 500, returnData = FALSE)
+```
+```{r}
+plotDispEsts(dds)
+```
+```{r}
+res= results(dds, contrast = c("condition", "Psi", "Sal"))
+
+res
+```
+
+```{r}
+sigs= na.omit(res)
+```
+```{r}
+sigs2= sigs[sigs$padj < 0.95,]
+
+sigs2
+```
+
+```{r}
+write.csv(sigs, file = "today.csv")
+```
+
+
+
+```{r}
+res.df= as.data.frame(sigs2)
+res.df
+
+res.df2= read.csv("Amygdala deseq2 result.csv")
+sigs3=res.df2[res.df2$padj < 0.95,]
+sigs3
+```
+
+```{r}
+EnhancedVolcano(sigs3, x="log2FoldChange", y= "padj", lab=sigs3$X, 
+                pCutoff = .05, FCcutoff = .5,
+                 legendLabels = c("NS", expression(Log[2] ~ FC), "p-value", expression(p - value ~ and
+    ~ log[2] ~ FC)), caption ="", title = "Amygdala",
+  subtitle ="",
+  xlim = c(min(sigs3[["log2FoldChange"]], na.rm = TRUE) - 1, max(sigs3[["log2FoldChange"]], na.rm = TRUE) +
+    1),
+  ylim = c(0, max(-log10(sigs3[["padj"]]), na.rm = TRUE) + 0), labSize = 6,  max.overlaps = "inf")
+
+
+```
+?EnhancedVolcano
+
+
